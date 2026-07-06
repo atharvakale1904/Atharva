@@ -1,0 +1,94 @@
+# 🛒 Online Shoppers Intention Prediction Using Python
+
+## Project Overview
+This project predicts whether an online shopper will complete a purchase based on browsing behavior and session information. Machine learning techniques are used to analyze customer behavior and classify purchase intentions.
+
+## Objectives
+- Analyze online shopping behavior.
+- Perform data preprocessing and cleaning.
+- Build predictive machine learning models.
+- Evaluate model performance.
+- Identify the most important factors influencing purchase decisions.
+
+## Dataset
+**Dataset:** Online Shoppers Purchasing Intention Dataset
+
+### Features
+- Administrative
+- Administrative Duration
+- Informational
+- Informational Duration
+- Product Related
+- Product Related Duration
+- Bounce Rates
+- Exit Rates
+- Page Values
+- Special Day
+- Operating Systems
+- Browser
+- Region
+- Traffic Type
+- Visitor Type
+- Weekend
+- Revenue (Target Variable)
+
+## Technologies Used
+- Python
+- Jupyter Notebook / VS Code
+- Pandas
+- NumPy
+- Matplotlib
+- Seaborn
+- Scikit-learn
+
+## Project Workflow
+1. Data Collection
+2. Data Cleaning
+3. Exploratory Data Analysis (EDA)
+4. Feature Engineering
+5. Model Training
+6. Model Evaluation
+7. Prediction
+
+## Machine Learning Algorithms
+- Logistic Regression
+- Decision Tree
+- Random Forest
+- K-Nearest Neighbors
+- Support Vector Machine
+
+## Evaluation Metrics
+- Accuracy
+- Precision
+- Recall
+- F1-Score
+- Confusion Matrix
+- ROC-AUC Score
+
+## Results
+The machine learning models were evaluated, and the best-performing model achieved high prediction accuracy for customer purchase intention.
+
+## Repository Structure
+```
+Online-Shoppers-Intention/
+│── data/
+│── notebooks/
+│── src/
+│── models/
+│── images/
+│── requirements.txt
+│── README.md
+```
+
+## Future Improvements
+- Hyperparameter tuning
+- Deep Learning models
+- Interactive dashboard using Streamlit
+- Deployment using Flask
+
+## Author
+**Atharva Kale**
+
+M.Sc. Data Science & Analytics
+
+Aspiring Data Scientist | AI Research Enthusiast | PhD Aspirant
