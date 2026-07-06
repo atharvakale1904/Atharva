@@ -1,0 +1,450 @@
+---
+title: "MAT022 COURSEWORK"
+author: "C2095971"
+emailid: KaleA1@cardiff.ac.uk
+#date: "20/02/2021"
+
+fontsize: 11pt
+fontfamily: times
+geometry: margin=1in
+
+output:
+  bookdown::pdf_document2:
+
+    toc: true
+    number_sections: true
+    keep_tex: true 
+    citation_package: natbib
+    fig_caption: true
+    
+    #toc_depth: 1
+
+    highlight: haddock 
+    df_print: kable
+    extra_dependencies:
+      caption: ["labelfont={bf}"]
+    #pdf_document:
+    #  extra_dependencies: ["flafter"]
+    #pdf_document2:
+    #  extra_dependencies: ["float"]
+
+bibliography: [refs.bib]
+biblio-style: apalike
+link-citations: yes
+
+
+abstract: The main purpose of this project was to perform a multivariate analysis on a nba dataset. It contains information about over 128 thousandn NBA shots, which occurred during 2014-2015 season. Furthermore, two tree-based classification models have been fit in order to be able to predict potential new observations.
+---
+
+<!-- set knitr options here -->
+
+```{r setup, include=FALSE}
+library(knitr)
+library(tidyverse)
+library(kableExtra)
+library(tidyverse) # metapackage of all tidyverse packages
+library(dplyr)    # alternatively, this also loads %>%
+library(stringdist)
+library(lubridate)
+library(ggplot2)
+library(tidyr)
+library(dplyr)
+library(rvest)
+library(class)
+library(mice)
+library(VIM)
+library(FactoMineR)
+library(reshape)
+library(gridExtra)
+library(plyr)
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, include=FALSE}
+library(corrplot)
+library(Hmisc)
+library(car)
+library(ppcor)
+library(ggpubr)
+library(MASS)
+library(pROC) 
+
+# read data
+df1 <- read.csv('nbadata.csv', header=TRUE)
+Nobs <- nrow(df1) # number of entries
+```
+
+
+<!-- main body starts here -->
+
+
+
+
+# Introduction {#sec:intro}
+The purpose of this report is to analyse the chosen dataset and to produce meaningful results using statistical and mathematical analysis. These analyses have been conducted using RStudio software. This report will focused on analysis of a number of areas, demonstrate how the analysis has been conducted, discusses theory used, demonstrate and evaluate produced results. In addition, where relevant, this report will highlight potential areas of future research. One may refer to the following Wikipedia page for more information on the NBA: [https://en.wikipedia.org/wiki/National_Basketball_Association](https://en.wikipedia.org/wiki/National_Basketball_Association). 
+
+The data set consists of $128{,}069$ observations of $23$ variables. Data on shots taken during the NBA 2014-2015 season for regular matches throughout the year. The data comprise of $128{,}069$ rows and $23$ columns with 16.5 MB data size with several value in some column missing. The column titles are generally self-explanatory. It has the following data:   
+
+The column variables are as follows: 
+
+```{r, echo = FALSE}
+noquote('Variables names:')
+print(names(df1))
+```
+
+# Cleaning Data {#sec:clean-data}
+
+In this first step, we have explored the data set to search for any possible missing or wrong values and outliers.
+
+## Cleaning NA data from Shot_Clock varibale {#sec:clean-SHOT_CLOCK}
+
+SHOT_CLOCK contains NA value in the data set and so the rows with NA value has to be removed as it very important to have accurate data before driving to any predictions.
+
+```{r, echo = FALSE}
+summary(df1$SHOT_CLOCK)
+```
+
+```{r, include=FALSE}
+nrow(df1[is.na(df1$SHOT_CLOCK)==TRUE,])
+```
+
+There are $5567$ rows in column SHOT_CLOCK with NA data, so the following rows are removed from the data set.
+
+```{r, include=FALSE}
+#Removing rows with no information in SHOT_CLOCK 
+df2 <- df1 %>%
+    filter(!is.na(SHOT_CLOCK))
+# now we have removed all rows with NA data
+nrow(df2[is.na(df2$SHOT_CLOCK)==TRUE,])
+```
+
+```{r, echo=FALSE, comment=FALSE}
+#checking summary to confirm 
+summary(df2$SHOT_CLOCK)
+```
+
+## Cleaning negative values from Touch_Time varibale {#sec:clean-TOUCH_TIME}
+TOUCH_TIME contains negative values and it is not possible for time to have any negative value. So the rows with negative values are removed to get accurate data.[@kaggle]
+
+```{r, include=FALSE}
+#Checking how many negative values are in Touch Time
+nrow(df2[df2$TOUCH_TIME<0,])
+```
+
+Touch_Time column has 299 negative values and this is incorrect so the rows with negative value needs to be removed.
+
+```{r, include=FALSE}
+df3 <- df2 %>% filter(TOUCH_TIME>=0)
+#Checking how many negative values are in Touch Time
+nrow(df3[df3$TOUCH_TIME<0,])
+```
+
+## Cleaning SHOT_DIST varibale {#sec:clean-SHOT_DISTANCE} {#sec:clean-SHOT_DIST}
+
+The three point line in NBA ranges from 22 ft to 23.75 ft. Based on the basketball rules it is impossible either have a 2 pts shot over 23.75 ft or a 3 pts shot lower than 22 ft. Our data present some cases that not follow this concept and can be clearly seen through the overlapping curve of Shot type.  
+
+```{r, echo=FALSE}
+ggplot(df3, aes(SHOT_DIST,fill=factor(PTS_TYPE)))+
+geom_density(alpha=0.5,lwd=0.2)+
+theme_light()+
+xlab("Shot Distance")+ ylab("Number of Shots")+
+theme(aspect.ratio=5/10)+
+guides(fill=guide_legend(title="Shot Type"))
+
+
+df3%>%
+filter((PTS_TYPE==2 & SHOT_DIST > 23.75) | (PTS_TYPE==3 & SHOT_DIST < 22))%>%
+nrow(.)
+
+df3<-df3%>%
+  filter((PTS_TYPE==2 & SHOT_DIST<23.75) | (PTS_TYPE==3 & SHOT_DIST>22))
+
+ggplot(df3, aes(SHOT_DIST,fill=factor(PTS_TYPE)))+
+geom_density(alpha=0.5,lwd=0.2)+
+theme_light()+
+xlab("Shot Distance")+ ylab("Number of Shots")+
+theme(aspect.ratio=5/10)+
+guides(fill=guide_legend(title="Shot Type"))
+```
+
+# Performance across years {#sec:perf-year}
+
+In this section, we investigate the evolution of the overall performance (variable `Totalpoints`) as function of the year these performances were achieved (variable `yearEvent`). The number of obsevations for each year (or season) varies between $321$ and $399$. A graphical representation of the evolution of the best, mean and median preformace as a function of the year is shown in Figure \@ref(fig:Evo-Perf-Year). 
+
+## Top player by the points scored
+
+I have selected the top 5 players in the season by the total number of points they scored in the season. The top 5 players are shown in *table 1* with respect to their total points scored in the season.
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+df3_NBA <- df3
+df3_NBA$PTS <- as.numeric(df3_NBA$PTS)
+df3_NBA$GAME_CLOCK <- as.numeric(df3_NBA$GAME_CLOCK)
+top_players = df3_NBA %>% group_by(PLAYER_NAME) %>% 
+  summarise( Total_points = sum(PTS)) %>%
+  arrange(-Total_points) %>% head(5)
+kable(top_players, caption = "Top 5 Player",align = "cccc", booktabs = TRUE)%>% 
+  kable_styling(latex_options = "HOLD_position", font_size = 8)
+```
+
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+stats_by_Ptstype <- df3_NBA %>% dplyr::group_by(PLAYER_NAME, SHOT_RESULT, PTS_TYPE) %>%
+  dplyr::summarise(Total_Shots = n())
+
+ptrs2_made <- stats_by_Ptstype %>% dplyr::filter((SHOT_RESULT == "made"), (PTS_TYPE == 2))
+ptrs2_made <- subset(ptrs2_made, select = -c(SHOT_RESULT, PTS_TYPE))
+ptrs2_made <- dplyr::rename(ptrs2_made, pts2_Made = Total_Shots)
+
+ptrs2_missed <- stats_by_Ptstype %>% dplyr::filter((SHOT_RESULT == "missed"), (PTS_TYPE == 2))
+ptrs2_missed <- subset(ptrs2_missed, select = -c(SHOT_RESULT, PTS_TYPE))
+ptrs2_missed <- dplyr::rename(ptrs2_missed, pts2_Missed = Total_Shots)
+
+ptrs3_made <- stats_by_Ptstype %>% filter((SHOT_RESULT == "made"), (PTS_TYPE == 3))
+ptrs3_made <- subset(ptrs3_made, select = -c(SHOT_RESULT, PTS_TYPE))
+ptrs3_made <- dplyr::rename(ptrs3_made, pts3_Made = Total_Shots)
+
+ptrs3_missed <- stats_by_Ptstype %>% dplyr::filter((SHOT_RESULT == "missed"), (PTS_TYPE == 3))
+ptrs3_missed <- subset(ptrs3_missed, select = -c(SHOT_RESULT, PTS_TYPE))
+ptrs3_missed <- dplyr::rename(ptrs3_missed, pts3_Missed = Total_Shots)
+
+tot_shots_made <- df3_NBA %>% dplyr::filter(SHOT_RESULT == "made") %>%
+  group_by(PLAYER_NAME) %>% dplyr::summarise(Total_Shots = n())
+tot_shots_missed <- df3_NBA %>%dplyr:: filter(SHOT_RESULT == "missed") %>%
+  group_by(PLAYER_NAME) %>% dplyr::summarise(Total_Shots = n())
+
+player_table <- merge(x = tot_shots_made, y = tot_shots_missed, by.x = "PLAYER_NAME", by.y = "PLAYER_NAME", all.y = T)
+player_table <- dplyr::rename(player_table, Made = Total_Shots.x)
+player_table <- dplyr::rename(player_table, Missed = Total_Shots.y)
+
+player_table <- merge(x = ptrs2_made, y = player_table, by.x = "PLAYER_NAME", by.y = "PLAYER_NAME", all.y = T)
+
+player_table <- merge(x = ptrs2_missed, y = player_table, by.x = "PLAYER_NAME", by.y = "PLAYER_NAME", all.y = T)
+
+player_table <- merge(x = ptrs3_made, y = player_table, by.x = "PLAYER_NAME", by.y = "PLAYER_NAME", all.y = T)
+
+player_table <- merge(x = ptrs3_missed, y = player_table, by.x = "PLAYER_NAME", by.y = "PLAYER_NAME", all.y = T)
+
+```
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+player_table$Acc_Tot <- round((player_table$Made/(player_table$Made+
+                                                           player_table$Missed))*100, 2)
+
+player_table$Acc_2pts <- round((player_table$pts2_Made/(player_table$pts2_Made+
+                                                           player_table$pts2_Missed))*100, 2)
+
+player_table$Acc_3pts <- round((player_table$pts3_Made/(player_table$pts3_Made+
+                                                           player_table$pts3_Missed))*100, 2)
+```
+Accuracy of the top 5 players are listed in *table 2*:
+
+```{r, echo = FALSE, warning=FALSE, message=FALSE}
+playername <- c("Stephen Curry", "Klay Thompson", "James Harden", "Lebron James", "Kyrie Irving")
+top_5players_stats <- player_table %>% filter(PLAYER_NAME %in% playername)
+kable(top_5players_stats, caption = "Top 5 Player Stats",align = "cccc", booktabs = TRUE) %>% 
+  kable_styling(latex_options = "HOLD_position", font_size = 8)
+```
+## Top Players by their accuracy
+
+It is also seen that the accuracy of some players are better than the top 5 players.
+```{r, echo = FALSE, warning=FALSE, message=FALSE}
+best_2pt_acc <- player_table %>% arrange(-Acc_2pts) %>% head(5)
+best_3pt_acc <- player_table %>% arrange(-Acc_3pts) %>% head(5)
+best_tot_acc <- player_table %>% arrange(-Acc_Tot) %>% head(5)
+```
+*a.* Top 5 players with best 2 pointer accuracy is shown in *table 3*
+```{r, echo = FALSE, warning=FALSE, message=FALSE}
+kable(best_2pt_acc, caption = "Top 5 player with best 2 pointer Accuracy", align = "cccc", booktabs = TRUE) %>% 
+  kable_styling(latex_options = "HOLD_position", font_size = 8)
+```
+*b.* Top 5 players with best 3 pointer accuracy is shown in *table 4*
+```{r, echo = FALSE, warning=FALSE, message=FALSE}
+kable(best_3pt_acc, caption = "Top 5 player with best 3 pointer Accuracy", align = "cccc", booktabs = TRUE) %>% 
+  kable_styling(latex_options = "HOLD_position", font_size = 8)
+```
+*c.Top 5 players with best overall accuracy is shown in **table 5*
+```{r, echo = FALSE, warning=FALSE, message=FALSE}
+kable(best_tot_acc, caption = "Top 5 player with best total pointer Accuracy", align = "cccc", booktabs = TRUE) %>% kable_styling(latex_options = "HOLD_position", font_size = 8)
+```
+
+# INFERENTIAL
+
+## LOGISTIC REGRESSION
+
+For the simulation of dichotomous outcome variables, logistic regression, also called a logit model, is used. The log odds of the result was modeled as a linear combination of the predictor variables in the logit model.
+Analysis of regression is a collection of mathematical methods that you can use to approximate the relationships between variables. More precisely, to model and evaluate the relation between a dependent variable and one or more independent variables, you use this set of techniques.
+Regression analysis allows one to consider how, as one of the independent variables is changed and others are left constant, the standard value of the dependent variable varies. 
+
+There are different regression approaches, as you have already read. By looking at three things, you can discern them: the number of independent variables, the type of dependent variables, and the structure of the line of regression.
+
+
+
+Using the logit model
+
+The code below estimates a logistic regression model using the glm (generalized linear model) function. First, we convert rank to a factor to indicate that rank should be treated as a categorical variable.[@UCLA]
+
+```{r, include=FALSE}
+#testing
+df3$PERIOD <- factor(df3$PERIOD)
+mylogit <- glm(FGM ~ SHOT_DIST + CLOSE_DEF_DIST  + PERIOD, data = df3, family = "binomial")
+summary(mylogit)
+step.model <- mylogit %>% stepAIC(trace = FALSE)
+#summary(step.model)
+noquote('Coefficients of step.model:')
+print(step.model$coefficient[1:5])
+print(step.model$coefficient[6:8])
+```
+
+```{r,include=FALSE}
+## CIs using profiled log-likelihood
+#mylogit <- glm(FGM ~ SHOT_DIST + CLOSE_DEF_DIST  + PERIOD, data = df3, family = "binomial")
+confint(mylogit)
+```
+
+
+```{r,include=FALSE}
+## CIs using standard errors
+confint.default(mylogit)
+```
+```{r,include=FALSE}
+newdata1 <- with(df3, data.frame(SHOT_DIST = mean(SHOT_DIST), CLOSE_DEF_DIST = mean(CLOSE_DEF_DIST), PERIOD = factor(1:7)))
+
+## view data frame
+newdata1
+```
+
+```{r,include=FALSE}
+newdata1$rankP <- predict(mylogit, newdata = newdata1, type = "response")
+newdata1
+```
+
+```{r,include=FALSE}
+newdata2 <- with(df3, data.frame(SHOT_DIST = rep(seq(from = 10, to = 40, length.out = 100),
+    7), CLOSE_DEF_DIST = mean(CLOSE_DEF_DIST), PERIOD = factor(rep(1:7, each = 100))))
+```
+ 
+
+```{r,include=FALSE}
+#The code to generate the predicted probabilities (the first line below) is the same as before, except we are also going to ask for standard errors so we can plot a confidence interval. We get the estimates on the link scale and back transform both the predicted values and confidence limits into probabilities.
+
+newdata3 <- cbind(newdata2, predict(mylogit, newdata = newdata2, type = "link",
+    se = TRUE))
+newdata3 <- within(newdata3, {
+    PredictedProb <- plogis(fit)
+    LL <- plogis(fit - (1.96 * se.fit))
+    UL <- plogis(fit + (1.96 * se.fit))
+})
+
+## view first few rows of final dataset
+head(newdata3)
+```
+
+## GRAPH 
+The graph clearly explains that as the SHOT_DIST increases the probability of SHOT_MADE decreases and vice versa
+```{r ggplot, echo = FALSE, fig.height = 4, fig.width = 4}
+ggplot(newdata3, aes(x = SHOT_DIST, y = PredictedProb)) + geom_ribbon(aes(ymin = LL,
+    ymax = UL, fill = PERIOD), alpha = 0.2) + geom_line(aes(colour = PERIOD),
+    size = 1)
+```
+
+```{r,include=FALSE}
+library(aod)
+```
+## CHI-SQUARE TEST
+Chi-Square test in R is a statistical method which used to determine if two categorical variables have a significant correlation between them. 
+
+FOR EXAMPLE LETS TAKE A SCENARIO
+
+We can build a dataset with observations on people’s cake buying pattern. And, try to correlate the gender of a person with the flavour of the cake they prefer. Although, if a correlation is being found, we can plan for an appropriate stock of flavours by knowing the number of people visiting with respect to gender.
+
+The data input is in the form of a table containing the value of the variables counted in the observation.
+
+In the native stats package in R, we use the chisq.test feature to perform the chi-square independence test. The role allows the contingency table to be in the form of a matrix for this examination. To begin with, this can involve an additional step depending on the type of the data, either merging vectors into a matrix or cross-tabulating the numbers between variables in a data frame.
+
+The chi-squared test statistic of $5.5$ with 1 degree of freedom is associated with a p-value of $0.019$, indicating that the difference between the coefficient for rank=2 and the coefficient for rank=3 is statistically significant.
+
+You can also exponentiate the coefficients and interpret them as odds-ratios. R will do this computation for you. To get the exponentiated coefficients, you tell R that you want to exponentiate (exp), and that the object you want to exponential is called coefficients and it is part of mylogit (coef(mylogit)). We can use the same logic to get odds ratios and their confidence intervals, by exponentiation the confidence intervals from before. To put it all in one table, we use cbind to bind the coefficients and confidence intervals column-wise.
+
+In Chi-square test our period is affecting the SHOT_RESULT
+
+```{r,echo=FALSE}
+wald.test(b = coef(mylogit), Sigma = vcov(mylogit), Terms = 4:9)
+```
+
+```{r,echo=FALSE}
+l <- cbind(0, 0, 0, 0, 1, 0, -1, 0, 0)
+wald.test(b = coef(mylogit), Sigma = vcov(mylogit), L = l)
+```
+THE RESULT GIVES AN RATIOS OF ODDS TO SHOT_DIST, CLOSEST_DEF_DIST AND SEVEN PERIODS.
+```{r,echo=FALSE}
+## odds ratios only
+exp(coef(mylogit))
+```
+THE RESULT GIVES AN RATIOS OF ODDS AND 95% CONFIDENCE INTERVAL OF SEVEN PERIODS.
+```{r,echo=FALSE}
+## odds ratios and 95% CI
+exp(cbind(OR = coef(mylogit), confint(mylogit)))
+```
+
+## Compute T-test 
+The paired T-Test sample referred to the contingent t-test sample is a statistical method used to assess if zero is the mean difference between two sets of observations. Each subject or object is twice tested in a paired sample t-test, resulting in pairs of observations.
+
+The null statement implies that zero is the true mean difference between the paired samples. In this paradigm, spontaneous variance describes all measurable variations. Conversely, the alternative explanation suggests that the real mean-variance is not equal to zero between the paired samples. Based on the predicted result, the alternative hypothesis could take one of many types.
+
+Looking at the T-test formulated on the given data we can get the following assumptions:
+
+
+```{r, echo=FALSE}
+# Binary for SHOT_RESULT
+
+SHRES <- c("missed" = 0, "made" = 1)
+df3$SHOT_RESULT <- SHRES[df3$SHOT_RESULT]
+table(df3$SHOT_RESULT)
+```
+
+```{r, echo=FALSE}
+# Compute t-test its a unpaired t test for 2 samples
+# hypo H0 shot result is not getting affected by touch time
+# H1 is getting affected by touch time
+res <- t.test(df3$TOUCH_TIME, df3$SHOT_RESULT, var.equal = TRUE)
+res
+```
+Hypothesis result H0, shot result is not getting affected by touch time.
+
+Alternative Hypothesis result is affected by touch time.
+
+As the P-value is small we are rejecting Alternate Hypothesis(HA) and accepting null hypothesis(H0)
+
+## Spearman co-RELATION CO-EEFICENTS
+The correlation of Spearman between two variables is equal to the correlation of Pearson between the rank values of those two variables. Although the correlation of Pearson measures linear relations, the correlation of Spearman evaluates monotonous relationships whether linear or not. A perfect Spearman correlation of +$1$ or -$1$ exists if there are no repeated data values when and of the variables is a perfect correlation.
+
+The Spearman correlation coefficient is defined as the Pearson correlation coefficient between the rank variables.
+
+
+```{r, echo=FALSE}
+res2 <- cor.test(df3$SHOT_DIST, df3$FGM, method = 'spearman')
+res2
+```
+
+```{r, echo=FALSE}
+library("ggpubr")
+ggscatter(df3, x = "SHOT_DIST", y = "FGM", 
+          add = "reg.line", conf.int = TRUE, 
+          cor.coef = TRUE, cor.method = "spearman",
+          xlab = "shot distance", ylab = "shot result")
+
+```
+The above graph clearly states that there is a negative correlation between SHOT_DIST and FGM.
+
+As the SHOT_DIST increases the probability of shots made decreased significantly.
+
+# CONCLUSION
+
+In this report, we have used various statistical tools to explore the `NBA Player` data set. We formulated a correlation analysis using Spearman for Shot Distance and FGM(Shot Result), non-parametric, T-Test for means and variances* on Touch Time and Shot Result. Logistic Regression on 'FGM(Shot Result), Shot Distance, Defender Distance and Period'.
+Also, to prepare data we cleaned data for NA values and Outliers and calculated overall performance across the years
+
+The main observations can be summarized are as follows:
+
+1. We calculated the top-scoring player through the highest point, point type and accuracy throughout the season of 2014-2015;
+2. Through Logistic Regression we proved with the increase in Shot Distance the probability of getting a successful shot decreases;
+3. Using the Chi-square test we were able to state,  Period(game time) affect the SHOT RESULT;
+4.Through T-Test we proved that touch time has no or negligible effect on the shot result;
+5. Negative correlation between shot distance and FGM was proved through Spearman  Co-Relation Co-Efficients;
