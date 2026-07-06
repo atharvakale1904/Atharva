@@ -1,0 +1,74 @@
+# 🏀 NBA Analysis Using R
+
+## Project Overview
+This project analyzes NBA player and team performance using the R programming language. The objective is to uncover trends, evaluate player statistics, and generate insights through data visualization and statistical analysis.
+
+## Objectives
+- Clean and preprocess NBA data.
+- Perform exploratory data analysis (EDA).
+- Analyze player and team performance.
+- Visualize key statistics using R.
+- Draw meaningful insights from the data.
+
+## Dataset
+- Source: Kaggle / Basketball Reference / NBA Stats API
+- Features:
+  - Player Name
+  - Team
+  - Points Per Game (PPG)
+  - Assists
+  - Rebounds
+  - Field Goal Percentage
+  - Minutes Played
+  - Games Played
+
+## Technologies Used
+- R
+- RStudio
+- tidyverse
+- dplyr
+- ggplot2
+- readr
+
+## Analysis Performed
+- Data Cleaning
+- Missing Value Handling
+- Descriptive Statistics
+- Correlation Analysis
+- Player Performance Comparison
+- Team Performance Analysis
+- Data Visualization
+
+## Visualizations
+- Bar Charts
+- Scatter Plots
+- Histograms
+- Boxplots
+- Correlation Heatmaps
+
+## Key Findings
+- Top scoring players
+- Best shooting teams
+- Relationship between assists and points
+- Performance trends across teams
+
+## Repository Structure
+```
+NBA-Analysis-Using-R/
+│── data/
+│── scripts/
+│── plots/
+│── report/
+│── README.md
+```
+
+## Future Improvements
+- Predict player performance using Machine Learning.
+- Interactive dashboard using Shiny.
+- Time-series analysis of player performance.
+
+## Author
+**Atharva Kale**
+
+M.Sc. Data Science & Analytics  
+Aspiring Data Scientist | AI Research Enthusiast | PhD Aspirant    
